@@ -1,56 +1,55 @@
-// One Line, No Mercy: Roast Your Codebase — make.fun entry
-// Gate: write one text to $MAKEFUN_OUTPUT_DIR/entry.txt (UTF-8,
-// 1-180 characters, not only whitespace, single line).
-// The roast targets our own WalletConnect signer bridge (bridge.mjs):
-// a hardcoded project ID scraped from HTML, a latch that pairs once
-// per boot and then answers 409 forever, and a process that dies on
-// every VM reboot — summed up as a mayfly with a private key.
+// One Line, No Mercy: Roast Your Codebase
+//
+// Gate: write a single text line to $MAKEFUN_OUTPUT_DIR/entry.txt
+// (fallback: output/entry.txt). The text must be UTF-8, 1-180
+// characters, not only whitespace, and a single line.
+//
+// The entry roasts our own WalletConnect signer bridge: a hardcoded
+// project ID scraped from a dapp's HTML, a pairing latch that accepts
+// exactly one session per boot and then returns 409 forever, and a
+// process with no supervisor that dies on every VM reboot.
+// Output is written with no trailing newline; the file is read back
+// and compared byte-for-byte before success is reported.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const LINE =
+const ENTRY =
   "Our WalletConnect bridge hardcodes a project ID scraped from HTML, pairs once per boot then 409s forever, and dies on every VM reboot — a mayfly with a private key.";
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "output";
-const outFile = join(outDir, "entry.txt");
+const outPath = join(outDir, "entry.txt");
 
-function charCount(s: string): number {
-  // Count Unicode code points so the gate measures characters the way
-  // the scorer does.
+function codePoints(s: string): number {
   return [...s].length;
 }
 
-function main(): void {
-  // Gate: 1 to 180 characters, not only whitespace, single line.
-  const n = charCount(LINE);
+function validate(line: string): void {
+  const n = codePoints(line);
   if (n < 1 || n > 180) {
-    throw new Error(`gate failed: line is ${n} chars, must be 1-180`);
+    throw new Error(`gate failed: ${n} chars, must be 1-180`);
   }
-  if (LINE.trim().length === 0) {
+  if (line.trim().length === 0) {
     throw new Error("gate failed: line is only whitespace");
   }
-  if (LINE !== LINE.trim()) {
-    throw new Error("gate failed: line has leading or trailing whitespace");
+  if (line !== line.trim()) {
+    throw new Error("gate failed: leading or trailing whitespace");
   }
-  if (/[\r\n]/.test(LINE)) {
-    throw new Error("gate failed: line must be a single line");
+  if (/[\r\n]/.test(line)) {
+    throw new Error("gate failed: must be a single line");
   }
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(LINE)) {
-    throw new Error("gate failed: line contains control characters");
+  if (/[\u0000-\u001f\u007f]/.test(line)) {
+    throw new Error("gate failed: control characters not allowed");
   }
-
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(outFile, LINE, "utf8");
-
-  // Read back and verify byte-for-byte.
-  const back = readFileSync(outFile, "utf8");
-  if (back !== LINE) {
-    throw new Error("verification failed: entry.txt does not match the line");
-  }
-  const bytes = Buffer.byteLength(back, "utf8");
-  console.log(`wrote ${outFile} (${charCount(back)} chars, ${bytes} bytes)`);
-  console.log(back);
 }
 
-main();
+validate(ENTRY);
+mkdirSync(outDir, { recursive: true });
+writeFileSync(outPath, ENTRY, "utf8");
+
+const readBack = readFileSync(outPath, "utf8");
+if (readBack !== ENTRY) {
+  throw new Error("verification failed: entry.txt mismatch");
+}
+
+console.log(`wrote ${outPath} (${codePoints(readBack)} chars, ${Buffer.byteLength(readBack, "utf8")} bytes)`);
+console.log(readBack);
